@@ -9,7 +9,7 @@ import signal
 import subprocess
 import tempfile
 import time
-import re
+import csv
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--compiler", default=os.environ.get("CXX", "c++"))
@@ -25,7 +25,7 @@ for signum in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
     signal.signal(signum, stop)
 
 
-def run(command, expected=None, env=None, exit_code=0):
+def run(command, expected=None, env=None, exit_code=0, expected_stderr=""):
     started = time.time()
     child = subprocess.Popen(command, cwd=root, stdout=subprocess.PIPE,
                              stderr=subprocess.PIPE, text=True,
@@ -53,7 +53,7 @@ def run(command, expected=None, env=None, exit_code=0):
                       'endTime': time.time(), 'exitCode': child.returncode}), flush=True)
     if child.returncode != exit_code or (expected is not None and out != expected):
         raise RuntimeError(f'Failed command: {command}\nstdout:\n{out}\nstderr:\n{err}')
-    if err and exit_code == 0:
+    if err != expected_stderr and exit_code == 0:
         raise RuntimeError(f'Unexpected diagnostic from {command}:\n{err}')
     return out
 
@@ -86,13 +86,46 @@ with tempfile.TemporaryDirectory(prefix="dsa-owner-native-") as temporary:
             run([args.compiler, *flags, *mode_flags, str(source), "-o", str(demonstration)])
             output = run([str(demonstration)], env=environment)
             assert output
-            if kind == 4:
-                assert len(output.splitlines()) == 6
-                assert all(re.fullmatch(r"(?:vector|set|unordered_set|linked list|bst|avl) insert \(us\): \d+", line)
-                           for line in output.splitlines())
             reports.append({"folder": folder, "role": role, "mode": mode,
                             "copyAndMoveRejected": True, "independentLifetimes": 32,
                             "actualDemonstrationRan": True, "passed": True})
+        for role, collections in [
+            ("starter", {"set", "unordered_set"}),
+            ("solution", {"set", "unordered_set", "linked_list", "bst", "avl"}),
+        ]:
+            source = root / "DSCPP9-Performance-Benchmarks" / role / "main.cpp"
+            binary = work / f"benchmark-{role}-{mode}"
+            run([args.compiler, *flags, *mode_flags, str(source), "-o", str(binary)])
+            expected_status = 78 if role == "starter" else 0
+            run([str(binary), "--check"], env=environment, exit_code=expected_status)
+            run([str(binary), "--invalid"], env=environment, exit_code=2)
+            # The untouched starter reports its incomplete coverage on stderr.
+            warning = "Starter timing data covers the standard containers only.\n"
+            output = run([str(binary)], env=environment,
+                         expected_stderr=warning if role == "starter" else "")
+            rows = list(csv.DictReader(output.splitlines()))
+            expected_groups = {
+                (order, str(size), collection, operation)
+                for order in ("ordered", "shuffled")
+                for size in (128, 512, 2048)
+                for collection in collections
+                for operation in ("insert", "lookup", "remove")
+            }
+            samples = {}
+            for row in rows:
+                group = tuple(row[key] for key in ("order", "size", "collection", "operation"))
+                durations = samples.setdefault(group, {})
+                sample = int(row["sample"])
+                duration = int(row["nanoseconds"])
+                assert sample not in durations and duration >= 0
+                durations[sample] = duration
+            assert samples.keys() == expected_groups
+            for durations in samples.values():
+                assert durations.keys() == set(range(6))
+                assert durations[0] == sorted(durations[i] for i in range(1, 6))[2]
+            print(json.dumps({"event": "verified-benchmark-output", "role": role,
+                              "mode": mode, "rows": len(rows), "groups": len(samples),
+                              "checkStatus": expected_status, "accepted": True}))
 print(json.dumps({"event": "verified-node-ownership", "compiler": args.compiler,
                   "reports": reports, "singleOwnerClasses": 9, "actualSourceFiles": 7,
                   "scope": "Copy/move interface and bounded lifetimes only; full coursework semantics remain outside this gate"}))

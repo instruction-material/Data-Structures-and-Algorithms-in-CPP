@@ -1,28 +1,21 @@
 #include <algorithm>
+#include <array>
 #include <chrono>
+#include <cstddef>
 #include <iostream>
+#include <numeric>
 #include <random>
 #include <set>
+#include <stdexcept>
+#include <string_view>
 #include <unordered_set>
 #include <vector>
 
-/****************
-*   SOLUTION   *
-****************/
-
-template <typename Callback> long long timeRun(Callback callback) {
-    const auto start = std::chrono::steady_clock::now();
-    callback();
-    const auto end = std::chrono::steady_clock::now();
-    return std::chrono::duration_cast<std::chrono::microseconds>(end - start)
-        .count();
-}
-
 class LinkedListSet {
   public:
-    LinkedListSet() = default; // ADDED: retain default construction.
-    LinkedListSet(const LinkedListSet&) = delete; // ADDED: one node owner.
-    LinkedListSet& operator=(const LinkedListSet&) = delete; // ADDED: no aliasing copy.
+    LinkedListSet() = default;
+    LinkedListSet(const LinkedListSet&) = delete;
+    LinkedListSet& operator=(const LinkedListSet&) = delete;
 
     ~LinkedListSet() {
         clear();
@@ -45,6 +38,20 @@ class LinkedListSet {
         return false;
     }
 
+    bool remove(int value) {
+        Node** link = &head;
+        while (*link != nullptr && (*link)->value != value) {
+            link = &(*link)->next;
+        }
+        if (*link == nullptr) {
+            return false;
+        }
+        Node* removed = *link;
+        *link = removed->next;
+        delete removed;
+        return true;
+    }
+
     void clear() {
         while (head != nullptr) {
             Node* doomed = head;
@@ -64,9 +71,9 @@ class LinkedListSet {
 
 class BinarySearchTreeSet {
   public:
-    BinarySearchTreeSet() = default; // ADDED: retain default construction.
-    BinarySearchTreeSet(const BinarySearchTreeSet&) = delete; // ADDED: one node owner.
-    BinarySearchTreeSet& operator=(const BinarySearchTreeSet&) = delete; // ADDED: no aliasing copy.
+    BinarySearchTreeSet() = default;
+    BinarySearchTreeSet(const BinarySearchTreeSet&) = delete;
+    BinarySearchTreeSet& operator=(const BinarySearchTreeSet&) = delete;
 
     ~BinarySearchTreeSet() {
         clear(root);
@@ -85,6 +92,10 @@ class BinarySearchTreeSet {
             current = value < current->value ? current->left : current->right;
         }
         return false;
+    }
+
+    bool remove(int value) {
+        return remove(root, value);
     }
 
   private:
@@ -109,6 +120,32 @@ class BinarySearchTreeSet {
         }
     }
 
+    static bool remove(Node*& node, int value) {
+        if (node == nullptr) {
+            return false;
+        }
+        if (value < node->value) {
+            return remove(node->left, value);
+        }
+        if (value > node->value) {
+            return remove(node->right, value);
+        }
+
+        if (node->left != nullptr && node->right != nullptr) {
+            Node* predecessor = node->left;
+            while (predecessor->right != nullptr) {
+                predecessor = predecessor->right;
+            }
+            node->value = predecessor->value;
+            return remove(node->left, node->value);
+        }
+
+        Node* removed = node;
+        node = node->left != nullptr ? node->left : node->right;
+        delete removed;
+        return true;
+    }
+
     static void clear(Node* node) {
         if (node == nullptr) {
             return;
@@ -123,9 +160,9 @@ class BinarySearchTreeSet {
 
 class AvlSet {
   public:
-    AvlSet() = default; // ADDED: retain default construction.
-    AvlSet(const AvlSet&) = delete; // ADDED: one node owner.
-    AvlSet& operator=(const AvlSet&) = delete; // ADDED: no aliasing copy.
+    AvlSet() = default;
+    AvlSet(const AvlSet&) = delete;
+    AvlSet& operator=(const AvlSet&) = delete;
 
     ~AvlSet() {
         clear(root);
@@ -144,6 +181,12 @@ class AvlSet {
             current = value < current->value ? current->left : current->right;
         }
         return false;
+    }
+
+    bool remove(int value) {
+        bool removed = false;
+        root = remove(root, value, removed);
+        return removed;
     }
 
   private:
@@ -219,6 +262,32 @@ class AvlSet {
         return rebalance(node);
     }
 
+    static Node* remove(Node* node, int value, bool& removed) {
+        if (node == nullptr) {
+            return nullptr;
+        }
+        if (value < node->value) {
+            node->left = remove(node->left, value, removed);
+        } else if (value > node->value) {
+            node->right = remove(node->right, value, removed);
+        } else {
+            removed = true;
+            if (node->left == nullptr || node->right == nullptr) {
+                Node* child = node->left != nullptr ? node->left : node->right;
+                delete node;
+                return child;
+            }
+
+            Node* predecessor = node->left;
+            while (predecessor->right != nullptr) {
+                predecessor = predecessor->right;
+            }
+            node->value = predecessor->value;
+            node->left = remove(node->left, node->value, removed);
+        }
+        return rebalance(node);
+    }
+
     static void clear(Node* node) {
         if (node == nullptr) {
             return;
@@ -231,60 +300,173 @@ class AvlSet {
     Node* root = nullptr;
 };
 
-int main() {
-    std::mt19937 rng(42);
-    std::uniform_int_distribution<int> distribution(1, 100000);
-    std::vector<int> values(3000);
-    for (int& value : values) {
-        value = distribution(rng);
+template <typename Container> class StandardSet {
+  public:
+    void add(int value) { values.insert(value); }
+    bool contains(int value) const { return values.contains(value); }
+    bool remove(int value) { return values.erase(value) != 0; }
+
+  private:
+    Container values;
+};
+
+template <typename Collection> void checkOperations() {
+    Collection values;
+    std::set<int> expected;
+    const std::array keys{20, 10, 30, 15, 5, 35, 15, -1, 50, 45};
+    const auto checkMembership = [&] {
+        for (int value = -2; value <= 51; ++value) {
+            if (values.contains(value) != expected.contains(value)) {
+                throw std::runtime_error("membership differs from the model");
+            }
+        }
+    };
+    checkMembership();
+    for (int key : keys) {
+        values.add(key);
+        expected.insert(key);
+        checkMembership();
+    }
+    for (int key : {20, 5, 50, 45, 15, 15, 99, 35, 10, -1, 30}) {
+        if (values.remove(key) != (expected.erase(key) != 0)) {
+            throw std::runtime_error("removal differs from the model");
+        }
+        checkMembership();
+    }
+}
+
+template <typename Callback> long long elapsedNs(Callback callback) {
+    const auto start = std::chrono::steady_clock::now();
+    callback();
+    const auto end = std::chrono::steady_clock::now();
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(end - start)
+        .count();
+}
+
+struct Workload {
+    std::vector<int> inserts;
+    std::vector<int> lookups;
+    std::vector<int> removals;
+};
+
+Workload makeWorkload(std::size_t size, bool randomOrder) {
+    Workload work;
+    work.inserts.resize(size);
+    std::iota(work.inserts.begin(), work.inserts.end(), 0);
+    if (randomOrder) {
+        std::mt19937 generator(42);
+        std::shuffle(work.inserts.begin(), work.inserts.end(), generator);
+    }
+    for (int key : work.inserts) {
+        work.lookups.push_back(key);
+        work.lookups.push_back(-key - 1);
+        work.removals.push_back(key);
+        work.removals.push_back(-key - 1);
+    }
+    return work;
+}
+
+struct Trial {
+    long long insert_ns;
+    long long lookup_ns;
+    long long remove_ns;
+};
+
+template <typename Collection> Trial runTrial(const Workload& work) {
+    Collection values;
+    const auto insert = elapsedNs([&] {
+        for (int key : work.inserts) {
+            values.add(key);
+        }
+    });
+    for (int key : work.lookups) {
+        if (values.contains(key) != (key >= 0)) {
+            throw std::runtime_error("insert result differs from workload");
+        }
     }
 
-    const auto vectorInsert = timeRun([&] {
-        std::vector<int> data;
-        for (int value : values) {
-            data.push_back(value);
+    std::size_t found = 0;
+    const auto lookup = elapsedNs([&] {
+        for (int key : work.lookups) {
+            found += values.contains(key) ? 1U : 0U;
         }
     });
-
-    const auto setInsert = timeRun([&] {
-        std::set<int> data;
-        for (int value : values) {
-            data.insert(value);
+    std::size_t removed = 0;
+    const auto remove = elapsedNs([&] {
+        for (int key : work.removals) {
+            removed += values.remove(key) ? 1U : 0U;
         }
     });
-
-    const auto unorderedInsert = timeRun([&] {
-        std::unordered_set<int> data;
-        for (int value : values) {
-            data.insert(value);
+    if (found != work.inserts.size() || removed != found) {
+        throw std::runtime_error("incorrect lookup or removal count");
+    }
+    for (int key : work.inserts) {
+        if (values.contains(key)) {
+            throw std::runtime_error("expected an empty collection");
         }
-    });
+    }
+    return {insert, lookup, remove};
+}
 
-    const auto linkedListInsert = timeRun([&] {
-        LinkedListSet data;
-        for (int value : values) {
-            data.add(value);
+template <typename Collection>
+void report(std::string_view name, std::string_view order, const Workload& work) {
+    const auto write = [&](std::string_view op, int sample, long long ns) {
+        std::cout << order << ',' << work.inserts.size() << ',' << name << ','
+                  << op << ',' << sample << ',' << ns << '\n';
+    };
+    (void)runTrial<Collection>(work);
+    std::array<long long, 5> inserts{}, lookups{}, removals{};
+    for (std::size_t i = 0; i < inserts.size(); ++i) {
+        const Trial trial = runTrial<Collection>(work);
+        inserts[i] = trial.insert_ns;
+        lookups[i] = trial.lookup_ns;
+        removals[i] = trial.remove_ns;
+        const int sample = static_cast<int>(i) + 1;
+        write("insert", sample, inserts[i]);
+        write("lookup", sample, lookups[i]);
+        write("remove", sample, removals[i]);
+    }
+    std::sort(inserts.begin(), inserts.end());
+    std::sort(lookups.begin(), lookups.end());
+    std::sort(removals.begin(), removals.end());
+    write("insert", 0, inserts[2]);
+    write("lookup", 0, lookups[2]);
+    write("remove", 0, removals[2]);
+}
+
+int main(int argc, char** argv) {
+    const bool checkOnly = argc == 2 && std::string_view(argv[1]) == "--check";
+    if (argc != 1 && !checkOnly) {
+        std::cerr << "Usage: benchmark [--check]\n";
+        return 2;
+    }
+
+    try {
+        checkOperations<StandardSet<std::set<int>>>();
+        checkOperations<StandardSet<std::unordered_set<int>>>();
+        checkOperations<LinkedListSet>();
+        checkOperations<BinarySearchTreeSet>();
+        checkOperations<AvlSet>();
+        if (checkOnly) {
+            std::cout << "All five set implementations passed.\n";
+            return 0;
         }
-    });
 
-    const auto bstInsert = timeRun([&] {
-        BinarySearchTreeSet data;
-        for (int value : values) {
-            data.add(value);
+        std::cout << "order,size,collection,operation,sample,nanoseconds\n";
+        for (std::size_t size : {128U, 512U, 2048U}) {
+            for (bool randomOrder : {false, true}) {
+                const Workload work = makeWorkload(size, randomOrder);
+                const std::string_view order = randomOrder ? "shuffled" : "ordered";
+                report<StandardSet<std::set<int>>>("set", order, work);
+                report<StandardSet<std::unordered_set<int>>>("unordered_set", order, work);
+                report<LinkedListSet>("linked_list", order, work);
+                report<BinarySearchTreeSet>("bst", order, work);
+                report<AvlSet>("avl", order, work);
+            }
         }
-    });
-
-    const auto avlInsert = timeRun([&] {
-        AvlSet data;
-        for (int value : values) {
-            data.add(value);
-        }
-    });
-
-    std::cout << "vector insert (us): " << vectorInsert << "\n";
-    std::cout << "set insert (us): " << setInsert << "\n";
-    std::cout << "unordered_set insert (us): " << unorderedInsert << "\n";
-    std::cout << "linked list insert (us): " << linkedListInsert << "\n";
-    std::cout << "bst insert (us): " << bstInsert << "\n";
-    std::cout << "avl insert (us): " << avlInsert << "\n";
+        return 0;
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
 }

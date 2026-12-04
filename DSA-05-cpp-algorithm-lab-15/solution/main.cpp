@@ -1,47 +1,40 @@
+#include <cassert>
 #include <iostream>
-#include <vector>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
 
-/*****************
-*   CONSTANTS   *
-*****************/
+template <typename T>
+struct Node {
+    T value;
+    std::unique_ptr<Node> next;
+};
 
-constexpr int VALUE_MULTIPLIER = 2;
-constexpr int VALUE_OFFSET = 1;
-const std::vector<int> SAMPLE_VALUES{3, 8, 13, 21};
-
-/*****************
-*   FUNCTIONS   *
-*****************/
-
-/**
- * @brief Transform each input value with the lesson formula
- *
- * @param values Values to transform
- *
- * @return Transformed values in the original order
- */
-std::vector<int> transform_values(const std::vector<int>& values) {
-    std::vector<int> transformed_values;
-    transformed_values.reserve(values.size());
-
-    // Transform each value independently so the output order matches the input order
-    for (int value : values) {
-        transformed_values.push_back(value * VALUE_MULTIPLIER + VALUE_OFFSET);
-    }
-
-    return transformed_values;
+template <typename T>
+void push(std::unique_ptr<Node<T>>& head, T value) {
+    head = std::make_unique<Node<T>>(Node<T>{std::move(value), std::move(head)});
 }
 
-/**
- * @brief Print the transformed sample values
- *
- * @return Program exit status
- */
-int main() {
-    // Print each transformed value on its own line
-    for (int value : transform_values(SAMPLE_VALUES)) {
-        std::cout << value << "\n";
-    }
+template <typename T>
+std::optional<T> pop(std::unique_ptr<Node<T>>& head) {
+    if (!head) return std::nullopt;
+    auto current = std::move(head);
+    head = std::move(current->next);
+    return std::move(current->value);
+}
 
-    return 0;
+int main() {
+    std::unique_ptr<Node<std::string>> head;
+    assert(!pop(head));
+    push(head, std::string{"first"});
+    push(head, std::string{"second"});
+    assert(pop(head) == std::optional<std::string>{"second"});
+    assert(pop(head) == std::optional<std::string>{"first"});
+    assert(!pop(head));
+    std::unique_ptr<Node<std::unique_ptr<int>>> move_only;
+    push(move_only, std::make_unique<int>(7));
+    auto value = pop(move_only);
+    assert(value && **value == 7 && !move_only);
+    std::cout << "Linked stack pop: all checks passed\n";
 }

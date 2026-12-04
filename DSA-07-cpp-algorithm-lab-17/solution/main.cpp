@@ -1,47 +1,37 @@
+#include <array>
+#include <cassert>
+#include <cstddef>
 #include <iostream>
 #include <vector>
 
-/*****************
-*   CONSTANTS   *
-*****************/
+using Counts = std::array<std::size_t, 2>;
 
-constexpr int VALUE_MULTIPLIER = 2;
-constexpr int VALUE_OFFSET = 1;
-const std::vector<int> SAMPLE_VALUES{3, 8, 13, 21};
-
-/*****************
-*   FUNCTIONS   *
-*****************/
-
-/**
- * @brief Transform each input value with the lesson formula
- *
- * @param values Values to transform
- *
- * @return Transformed values in the original order
- */
-std::vector<int> transform_values(const std::vector<int>& values) {
-    std::vector<int> transformed_values;
-    transformed_values.reserve(values.size());
-
-    // Transform each value independently so the output order matches the input order
-    for (int value : values) {
-        transformed_values.push_back(value * VALUE_MULTIPLIER + VALUE_OFFSET);
+Counts count_probes(const std::vector<int>& sorted, const std::vector<int>& queries) {
+    Counts counts{0, 0};
+    for (const int target : queries) {
+        for (const int value : sorted) {
+            ++counts[0];
+            if (value == target) break;
+        }
+        std::size_t first = 0;
+        std::size_t last = sorted.size();
+        while (first < last) {
+            const auto middle = first + (last - first) / 2;
+            ++counts[1];
+            if (sorted[middle] == target) break;
+            if (sorted[middle] < target) first = middle + 1;
+            else last = middle;
+        }
     }
-
-    return transformed_values;
+    return counts;
 }
 
-/**
- * @brief Print the transformed sample values
- *
- * @return Program exit status
- */
 int main() {
-    // Print each transformed value on its own line
-    for (int value : transform_values(SAMPLE_VALUES)) {
-        std::cout << value << "\n";
-    }
-
-    return 0;
+    const std::vector<int> sorted{1, 3, 5, 7, 9, 11, 13};
+    assert((count_probes(sorted, {1, 7, 13, 2}) == Counts{19, 10}));
+    assert((count_probes(sorted, {1}) == Counts{1, 3}));
+    assert((count_probes({5}, {5, 7}) == Counts{2, 2}));
+    assert((count_probes({}, {42}) == Counts{0, 0}));
+    assert((count_probes(sorted, {}) == Counts{0, 0}));
+    std::cout << "Deterministic search workload: all checks passed\n";
 }

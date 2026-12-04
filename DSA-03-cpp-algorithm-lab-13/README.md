@@ -1,14 +1,9 @@
-# C++ algorithm lab 13
+# Signed subset search
 
-Course: Data Structures and Algorithms in C++
-Module: C++ algorithm lab 13
+For a small list of signed integers, decide whether a subset sums to the target. Each position may be used once. At each step take or skip the current value, then advance the index. Keep supplied or new cases to at most 16 entries with int values and int-range initial targets.
 
-Use the starter folder first. The starter is intentionally incomplete, and the solution shows one clean way to finish the same build after the student has worked through it.
+The target 3 is reached from [5, -2, 8] by taking 5, then taking -2. Stopping when the remaining target first becomes negative would miss this solution.
 
-Suggested flow:
-- Read the module brief and identify the core requirement.
-- Complete the TODO markers in the starter implementation.
-- Test at least one custom case beyond the default example.
-- Compare against the solution only after the student has a working draft.
+Build from the selected role folder with `c++ -std=c++17 -Wall -Wextra -Wpedantic main.cpp -o app`. Then run `./app`. The supplied cases should pass after the implementation is complete. Add one new case with a predicted result.
 
-Quick run hint: `c++ -std=c++17 main.cpp -o app && ./app`
+Start with `starter/`, then compare the completed exercise with `solution/`.

@@ -1,47 +1,36 @@
+#include <cassert>
 #include <iostream>
-#include <vector>
+#include <limits>
+#include <optional>
 
-/*****************
-*   CONSTANTS   *
-*****************/
+struct Node {
+    int value;
+    const Node* left = nullptr;
+    const Node* right = nullptr;
+};
 
-constexpr int VALUE_MULTIPLIER = 2;
-constexpr int VALUE_OFFSET = 1;
-const std::vector<int> SAMPLE_VALUES{3, 8, 13, 21};
-
-/*****************
-*   FUNCTIONS   *
-*****************/
-
-/**
- * @brief Transform each input value with the lesson formula
- *
- * @param values Values to transform
- *
- * @return Transformed values in the original order
- */
-std::vector<int> transform_values(const std::vector<int>& values) {
-    std::vector<int> transformed_values;
-    transformed_values.reserve(values.size());
-
-    // Transform each value independently so the output order matches the input order
-    for (int value : values) {
-        transformed_values.push_back(value * VALUE_MULTIPLIER + VALUE_OFFSET);
+bool valid_tree(const Node* node, std::optional<int> lower = {},
+                std::optional<int> upper = {}) {
+    if (!node) return true;
+    if ((lower && node->value <= *lower) || (upper && node->value >= *upper)) {
+        return false;
     }
-
-    return transformed_values;
+    return valid_tree(node->left, lower, node->value) &&
+           valid_tree(node->right, node->value, upper);
 }
 
-/**
- * @brief Print the transformed sample values
- *
- * @return Program exit status
- */
 int main() {
-    // Print each transformed value on its own line
-    for (int value : transform_values(SAMPLE_VALUES)) {
-        std::cout << value << "\n";
-    }
-
-    return 0;
+    const Node minimum{std::numeric_limits<int>::min()};
+    const Node maximum{std::numeric_limits<int>::max()};
+    const Node valid{10, &minimum, &maximum};
+    assert(valid_tree(&valid));
+    const Node misplaced{12};
+    const Node left{5, nullptr, &misplaced};
+    const Node invalid{10, &left, nullptr};
+    assert(!valid_tree(&invalid));
+    const Node duplicate{10};
+    const Node duplicate_tree{10, &duplicate, nullptr};
+    assert(!valid_tree(&duplicate_tree));
+    assert(valid_tree(nullptr));
+    std::cout << "Whole-tree BST validation: all checks passed\n";
 }

@@ -1,47 +1,42 @@
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cstddef>
 #include <iostream>
+#include <utility>
 #include <vector>
 
-/*****************
-*   CONSTANTS   *
-*****************/
+using Bounds = std::array<std::size_t, 2>;
 
-constexpr int VALUE_MULTIPLIER = 2;
-constexpr int VALUE_OFFSET = 1;
-const std::vector<int> SAMPLE_VALUES{3, 8, 13, 21};
-
-/*****************
-*   FUNCTIONS   *
-*****************/
-
-/**
- * @brief Transform each input value with the lesson formula
- *
- * @param values Values to transform
- *
- * @return Transformed values in the original order
- */
-std::vector<int> transform_values(const std::vector<int>& values) {
-    std::vector<int> transformed_values;
-    transformed_values.reserve(values.size());
-
-    // Transform each value independently so the output order matches the input order
-    for (int value : values) {
-        transformed_values.push_back(value * VALUE_MULTIPLIER + VALUE_OFFSET);
+Bounds partition_values(std::vector<int>& values, int pivot) {
+    std::size_t lower = 0;
+    std::size_t current = 0;
+    std::size_t upper = values.size();
+    while (current < upper) {
+        if (values[current] < pivot) {
+            std::swap(values[lower++], values[current++]);
+        } else if (values[current] > pivot) {
+            std::swap(values[current], values[--upper]);
+        } else {
+            ++current;
+        }
     }
-
-    return transformed_values;
+    return {lower, upper};
 }
 
-/**
- * @brief Print the transformed sample values
- *
- * @return Program exit status
- */
 int main() {
-    // Print each transformed value on its own line
-    for (int value : transform_values(SAMPLE_VALUES)) {
-        std::cout << value << "\n";
-    }
-
-    return 0;
+    std::vector<int> values{3, 1, 3, 4, 0, 3};
+    auto original = values;
+    assert((partition_values(values, 3) == Bounds{2, 5}));
+    assert(values[0] < 3 && values[1] < 3);
+    assert(values[2] == 3 && values[3] == 3 && values[4] == 3);
+    assert(values[5] > 3);
+    std::sort(original.begin(), original.end());
+    std::sort(values.begin(), values.end());
+    assert(original == values);
+    values = {3, 3, 3};
+    assert((partition_values(values, 3) == Bounds{0, 3}));
+    values.clear();
+    assert((partition_values(values, 3) == Bounds{0, 0}));
+    std::cout << "Three-way partition: all checks passed\n";
 }

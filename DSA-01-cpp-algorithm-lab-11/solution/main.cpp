@@ -1,47 +1,29 @@
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cstddef>
 #include <iostream>
 #include <vector>
 
-/*****************
-*   CONSTANTS   *
-*****************/
+using Run = std::array<std::size_t, 2>; // start index and length
 
-constexpr int VALUE_MULTIPLIER = 2;
-constexpr int VALUE_OFFSET = 1;
-const std::vector<int> SAMPLE_VALUES{3, 8, 13, 21};
-
-/*****************
-*   FUNCTIONS   *
-*****************/
-
-/**
- * @brief Transform each input value with the lesson formula
- *
- * @param values Values to transform
- *
- * @return Transformed values in the original order
- */
-std::vector<int> transform_values(const std::vector<int>& values) {
-    std::vector<int> transformed_values;
-    transformed_values.reserve(values.size());
-
-    // Transform each value independently so the output order matches the input order
-    for (int value : values) {
-        transformed_values.push_back(value * VALUE_MULTIPLIER + VALUE_OFFSET);
+Run longest_run(const std::vector<int>& values) {
+    if (values.empty()) return {0, 0};
+    Run best{0, 1};
+    std::size_t start = 0;
+    for (std::size_t index = 1; index < values.size(); ++index) {
+        if (values[index] <= values[index - 1]) start = index;
+        const auto length = index - start + 1;
+        if (length > best[1]) best = {start, length};
     }
-
-    return transformed_values;
+    return best;
 }
 
-/**
- * @brief Print the transformed sample values
- *
- * @return Program exit status
- */
 int main() {
-    // Print each transformed value on its own line
-    for (int value : transform_values(SAMPLE_VALUES)) {
-        std::cout << value << "\n";
-    }
-
-    return 0;
+    assert((longest_run({4, 2, 3, 3, 5, 6}) == Run{3, 3}));
+    assert((longest_run({1, 2, 0, 1}) == Run{0, 2}));
+    assert((longest_run({}) == Run{0, 0}));
+    assert((longest_run({7}) == Run{0, 1}));
+    assert((longest_run({7, 7, 7}) == Run{0, 1}));
+    std::cout << "Longest increasing run: all checks passed\n";
 }

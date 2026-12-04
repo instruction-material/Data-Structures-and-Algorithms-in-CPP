@@ -1,14 +1,9 @@
-# C++ algorithm lab 11
+# Longest increasing run
 
-Course: Data Structures and Algorithms in C++
-Module: C++ algorithm lab 11
+Find the first longest contiguous strictly increasing run. Return its zero-based start and length, or {0, 0} for an empty vector. Track the current run and the best seen so far. Equality starts a new run, and ties keep the previous best.
 
-Use the starter folder first. The starter is intentionally incomplete, and the solution shows one clean way to finish the same build after the student has worked through it.
+For [4, 2, 3, 3, 5, 6], the equal 3 restarts the run at index 3. The tail [3, 5, 6] then wins with length 3.
 
-Suggested flow:
-- Read the module brief and identify the core requirement.
-- Complete the TODO markers in the starter implementation.
-- Test at least one custom case beyond the default example.
-- Compare against the solution only after the student has a working draft.
+Build from the selected role folder with `c++ -std=c++17 -Wall -Wextra -Wpedantic main.cpp -o app`. Then run `./app`. The supplied cases should pass after the implementation is complete. Add one new case with a predicted result.
 
-Quick run hint: `c++ -std=c++17 main.cpp -o app && ./app`
+Start with `starter/`, then compare the completed exercise with `solution/`.

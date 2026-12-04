@@ -1,14 +1,9 @@
-# C++ algorithm lab 14
+# Three-way partition
 
-Course: Data Structures and Algorithms in C++
-Module: C++ algorithm lab 14
+Partition a vector in place around a supplied pivot. Return the start and excluded end of the equal range. Keep all original values, including duplicates. Encountering a larger value swaps it with an unexamined value from the right, so that position still needs inspection.
 
-Use the starter folder first. The starter is intentionally incomplete, and the solution shows one clean way to finish the same build after the student has worked through it.
+The input [3, 1, 3, 4, 0, 3] has two smaller, three equal and one larger value. Its equal range is [2, 5). Order inside each region is unspecified.
 
-Suggested flow:
-- Read the module brief and identify the core requirement.
-- Complete the TODO markers in the starter implementation.
-- Test at least one custom case beyond the default example.
-- Compare against the solution only after the student has a working draft.
+Build from the selected role folder with `c++ -std=c++17 -Wall -Wextra -Wpedantic main.cpp -o app`. Then run `./app`. The supplied cases should pass after the implementation is complete. Add one new case with a predicted result.
 
-Quick run hint: `c++ -std=c++17 main.cpp -o app && ./app`
+Start with `starter/`, then compare the completed exercise with `solution/`.
